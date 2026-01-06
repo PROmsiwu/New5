@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EGY CHARGE PRO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        :root { --accent: #22d3ee; --bg: #020617; }
+        * { box-sizing: border-box; font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: white; margin: 0; overflow: hidden; }
+
+        /* الصفحات */
+        .page { display: none; height: 100vh; overflow-y: auto; padding-bottom: 80px; }
+        .page.active { display: block; }
+        
+        /* نظام الريلز الثابت */
+        #reelsPage { overflow-y: scroll; scroll-snap-type: y mandatory; height: calc(100vh - 70px); padding-bottom: 0; }
+        .reel-container { height: calc(100vh - 70px); scroll-snap-align: start; position: relative; background: black; width: 100%; display: flex; align-items: center; justify-content: center; }
+        .reel-video { height: 100%; width: 100%; object-fit: cover; }
+
+        .glass { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(15px); }
+        
+        /* شريط التنقل */
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: #0f172a; display: flex; justify-content: space-around; padding: 12px; border-top: 1px solid rgba(255,255,255,0.1); z-index: 5000; height: 70px; }
+        .nav-item { color: #64748b; text-align: center; flex: 1; }
+        .nav-item.active { color: var(--accent); }
+
+        input { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); outline: none; color: white; }
+        #loader { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10000; }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <h1 class="text-4xl font-black italic text-cyan-400">EGY CHARGE</h1>
+        <div class="mt-6 w-6 h-6 border-2 border-t-cyan-500 border-gray-800 rounded-full animate-spin"></div>
+    </div>
+
+    <div id="authScreen" class="fixed inset-0 flex flex-col justify-center items-center p-6 z-[9000] bg-[#020617] hidden overflow-y-auto">
+        <div class="glass p-8 rounded-[40px] w-full max-w-sm text-center">
+            <h2 class="text-2xl font-black mb-6">تسجيل الدخول</h2>
+            
+            <div class="flex gap-2 mb-6 bg-white/5 p-1 rounded-xl">
+                <button onclick="setAuthMode('client')" id="btnClient" class="flex-1 py-2 rounded-lg text-xs font-bold bg-cyan-600">عميل</button>
+                <button onclick="setAuthMode('admin')" id="btnAdmin" class="flex-1 py-2 rounded-lg text-xs font-bold">أدمن</button>
+            </div>
+
+            <div id="clientAuth" class="space-y-3">
+                <button onclick="loginWithGoogle()" class="w-full bg-white text-black py-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2">
+                    <img src="https://www.google.com/favicon.ico" class="w-4"> دخول سريع بجوجل
+                </button>
+                <div class="text-[10px] text-gray-500">أو بالبريد الإلكتروني</div>
+                <input type="text" id="clientName" class="w-full p-3 rounded-xl text-xs hidden" placeholder="الاسم بالكامل">
+                <input type="email" id="clientEmail" class="w-full p-3 rounded-xl text-xs" placeholder="البريد الإلكتروني">
+                <input type="password" id="clientPass" class="w-full p-3 rounded-xl text-xs" placeholder="كلمة المرور">
+                <button onclick="handleClientAuth()" id="mainAuthBtn" class="w-full bg-cyan-600 py-3 rounded-xl font-bold text-xs">دخول</button>
+                <p onclick="toggleSignup()" id="toggleText" class="text-[10px] text-cyan-400 cursor-pointer mt-2">ليس لديك حساب؟ إنشاء حساب جديد</p>
+            </div>
+
+            <div id="adminAuth" class="space-y-3 hidden">
+                <input type="text" id="adminUser" class="w-full p-3 rounded-xl text-xs" placeholder="اسم المستخدم (أدمن)">
+                <input type="password" id="adminPass" class="w-full p-3 rounded-xl text-xs" placeholder="كلمة المرور">
+                <button onclick="loginAsAdmin()" class="w-full bg-red-600 py-3 rounded-xl font-bold text-xs">دخول الإدارة</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="app" class="hidden">
+        <nav class="p-4 flex justify-between items-center glass sticky top-0 z-[1000] h-[60px]">
+            <span class="text-lg font-black text-cyan-400">EGY CHARGE</span>
+            <div id="adminBadge" class="hidden bg-red-600 px-2 py-0.5 rounded text-[8px] font-black">ADMIN</div>
+        </nav>
+
+        <div id="storePage" class="page active px-4 pt-4">
+            <div id="adminStoreTool" class="hidden mb-4">
+                <button onclick="document.getElementById('prodModal').style.display='block'" class="w-full border border-dashed border-cyan-500 p-3 rounded-xl text-cyan-400 text-xs font-bold">+ إضافة منتج</button>
+            </div>
+            <div id="itemsGrid" class="grid grid-cols-2 gap-3 pb-20"></div>
+        </div>
+
+        <div id="socialPage" class="page px-4 pt-4">
+            <div class="glass p-4 rounded-3xl mb-6">
+                <textarea id="postText" class="w-full bg-transparent p-2 text-xs min-h-[50px]" placeholder="شاركنا رأيك..."></textarea>
+                <div class="flex justify-between mt-2">
+                    <input type="file" id="postFile" hidden onchange="alert('تم اختيار الصورة')">
+                    <label for="postFile" class="text-cyan-400 text-xs"><i class="fas fa-image"></i></label>
+                    <button onclick="createPost()" class="bg-cyan-600 px-5 py-1 rounded-lg text-[10px] font-bold">نشر</button>
+                </div>
+            </div>
+            <div id="socialFeed" class="space-y-4 pb-20"></div>
+        </div>
+
+        <div id="reelsPage" class="page">
+            <div class="fixed top-20 right-4 z-[2000]">
+                <button onclick="document.getElementById('reelFile').click()" class="bg-cyan-600 w-10 h-10 rounded-full shadow-xl"><i class="fas fa-plus"></i></button>
+                <input type="file" id="reelFile" hidden accept="video/*" onchange="uploadReel(this)">
+            </div>
+            <div id="reelsFeed"></div>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="showPage('store')"><i class="fas fa-shopping-bag"></i><p>المتجر</p></div>
+            <div class="nav-item" onclick="showPage('social')"><i class="fas fa-users"></i><p>المجتمع</p></div>
+            <div class="nav-item" onclick="showPage('reels')"><i class="fas fa-play-circle"></i><p>ريلز</p></div>
+            <div class="nav-item" onclick="showPage('profile')"><i class="fas fa-user-circle"></i><p>حسابي</p></div>
+        </div>
+    </div>
+
+    <div id="prodModal" class="fixed inset-0 bg-black/90 z-[6000] hidden p-8">
+        <input id="pGame" placeholder="اللعبة" class="w-full p-4 rounded-xl mb-3">
+        <input id="pPack" placeholder="الباقة" class="w-full p-4 rounded-xl mb-3">
+        <input id="pPrice" type="number" placeholder="السعر" class="w-full p-4 rounded-xl mb-3">
+        <input type="file" id="pFile" class="text-xs mb-4">
+        <button onclick="saveProduct()" class="w-full bg-cyan-600 py-4 rounded-xl font-bold">حفظ</button>
+        <button onclick="this.parentElement.style.display='none'" class="w-full py-4 text-gray-500">إلغاء</button>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCd6mOpEJyiUSAAhmm2NbhT80MMY0UQJcc",
+            authDomain: "project-fe025bb5-b1cc-4b8f-93e.firebaseapp.com",
+            databaseURL: "https://project-fe025bb5-b1cc-4b8f-93e-default-rtdb.firebaseio.com",
+            projectId: "project-fe025bb5-b1cc-4b8f-93e",
+            storageBucket: "project-fe025bb5-b1cc-4b8f-93e.firebasestorage.app",
+            messagingSenderId: "148069353954",
+            appId: "1:148069353954:web:783adf7e8a0c796393d1bb"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        let isSignup = false;
+        const admins = [
+            { u: 'ahmedg', p: 'ah2011', n: 'أحمد' },
+            { u: 'bekham12', p: 'beko2011', n: 'بيكهام' },
+            { u: 'aligazi1', p: 'ali2011', n: 'علي' }
+        ];
+
+        auth.onAuthStateChanged(user => {
+            setTimeout(() => {
+                document.getElementById('loader').style.display = 'none';
+                if(user || localStorage.getItem('isAdmin')) {
+                    document.getElementById('app').classList.remove('hidden');
+                    document.getElementById('authScreen').classList.add('hidden');
+                    if(localStorage.getItem('isAdmin')) {
+                        document.getElementById('adminBadge').classList.remove('hidden');
+                        document.getElementById('adminStoreTool').classList.remove('hidden');
+                    }
+                    loadStore(); loadSocial(); loadReels();
+                } else {
+                    document.getElementById('authScreen').classList.remove('hidden');
+                }
+            }, 2000);
+        });
+
+        // نظام الدخول
+        function setAuthMode(mode) {
+            document.getElementById('clientAuth').classList.toggle('hidden', mode === 'admin');
+            document.getElementById('adminAuth').classList.toggle('hidden', mode === 'client');
+            document.getElementById('btnClient').classList.toggle('bg-cyan-600', mode === 'client');
+            document.getElementById('btnAdmin').classList.toggle('bg-cyan-600', mode === 'admin');
+        }
+
+        function toggleSignup() {
+            isSignup = !isSignup;
+            document.getElementById('clientName').classList.toggle('hidden', !isSignup);
+            document.getElementById('mainAuthBtn').innerText = isSignup ? 'إنشاء حساب' : 'دخول';
+            document.getElementById('toggleText').innerText = isSignup ? 'لديك حساب؟ سجل دخولك' : 'ليس لديك حساب؟ إنشاء حساب جديد';
+        }
+
+        async function handleClientAuth() {
+            const email = document.getElementById('clientEmail').value;
+            const pass = document.getElementById('clientPass').value;
+            const name = document.getElementById('clientName').value;
+            try {
+                if(isSignup) {
+                    const res = await auth.createUserWithEmailAndPassword(email, pass);
+                    await res.user.updateProfile({ displayName: name, photoURL: "https://cdn-icons-png.flaticon.com/512/149/149071.png" });
+                } else {
+                    await auth.signInWithEmailAndPassword(email, pass);
+                }
+                localStorage.removeItem('isAdmin');
+                location.reload();
+            } catch(e) { alert(e.message); }
+        }
+
+        function loginWithGoogle() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider).then(() => { localStorage.removeItem('isAdmin'); location.reload(); });
+        }
+
+        function loginAsAdmin() {
+            const u = document.getElementById('adminUser').value;
+            const p = document.getElementById('adminPass').value;
+            const found = admins.find(a => a.u === u && a.p === p);
+            if(found) {
+                localStorage.setItem('isAdmin', 'true');
+                localStorage.setItem('adminName', found.n);
+                location.reload();
+            } else { alert("بيانات الأدمن خطأ!"); }
+        }
+
+        // المتجر والريلز
+        function loadStore() {
+            db.ref('products').on('value', s => {
+                const grid = document.getElementById('itemsGrid');
+                grid.innerHTML = "";
+                const data = s.val();
+                if(data) Object.keys(data).forEach(id => {
+                    grid.innerHTML += `
+                        <div class="glass p-3 rounded-2xl relative">
+                            ${localStorage.getItem('isAdmin') ? `<button onclick="db.ref('products/${id}').remove()" class="absolute top-1 left-1 text-red-500 text-[8px]">حذف</button>` : ''}
+                            <img src="${data[id].img}" class="w-full h-24 object-cover rounded-xl">
+                            <h4 class="text-[10px] font-bold mt-2 truncate">${data[id].game}</h4>
+                            <div class="flex justify-between items-center mt-2">
+                                <span class="text-cyan-400 text-xs font-bold">${data[id].price} ج</span>
+                                <a href="https://wa.me/201234567890" class="bg-cyan-600 px-3 py-1 rounded text-[8px]">شحن</a>
+                            </div>
+                        </div>`;
+                });
+            });
+        }
+
+        async function uploadReel(input) {
+            const file = input.files[0]; if(!file) return;
+            alert("بدأ رفع الفيديو...");
+            const fd = new FormData(); fd.append('file', file); fd.append('upload_preset', 'ml_default');
+            const res = await fetch('https://api.cloudinary.com/v1_1/drtn0oxxq/video/upload',{method:'POST',body:fd}).then(r=>r.json());
+            await db.ref('reels').push({ url: res.secure_url, name: localStorage.getItem('isAdmin') ? localStorage.getItem('adminName') : auth.currentUser.displayName });
+            alert("تم الرفع بنجاح!");
+        }
+
+        function loadReels() {
+            db.ref('reels').on('value', s => {
+                const feed = document.getElementById('reelsFeed');
+                feed.innerHTML = "";
+                const data = s.val();
+                if(data) Object.keys(data).reverse().forEach(id => {
+                    feed.innerHTML += `
+                        <div class="reel-container">
+                            <video src="${data[id].url}" loop autoplay muted playsinline class="reel-video" onclick="this.paused?this.play():this.pause()"></video>
+                            <div class="absolute bottom-10 right-6 text-center space-y-4">
+                                <div class="flex flex-col items-center"><i class="fas fa-heart text-2xl text-red-500"></i><span class="text-[10px]">0</span></div>
+                                <div class="flex flex-col items-center"><i class="fas fa-comment text-2xl"></i><span class="text-[10px]">0</span></div>
+                            </div>
+                            <div class="absolute bottom-10 left-6">
+                                <p class="text-sm font-bold text-white shadow-lg">@${data[id].name}</p>
+                            </div>
+                        </div>`;
+                });
+            });
+        }
+
+        function showPage(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.getElementById(id + 'Page').classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        async function saveProduct() {
+            const file = document.getElementById('pFile').files[0];
+            const fd = new FormData(); fd.append('file', file); fd.append('upload_preset', 'ml_default');
+            const res = await fetch('https://api.cloudinary.com/v1_1/drtn0oxxq/image/upload',{method:'POST',body:fd}).then(r=>r.json());
+            await db.ref('products').push({
+                game: document.getElementById('pGame').value,
+                pack: document.getElementById('pPack').value,
+                price: document.getElementById('pPrice').value,
+                img: res.secure_url
+            });
+            document.getElementById('prodModal').style.display='none';
+        }
+
+        function logout() { auth.signOut(); localStorage.clear(); location.reload(); }
+    </script>
+</body>
+</html>
